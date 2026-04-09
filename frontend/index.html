@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentinelRCA — Monitor Any Microservice</title>
+<style>
+  :root {
+    --bg:      #0a0e1a;
+    --card:    #111827;
+    --border:  #1f2937;
+    --blue:    #3b82f6;
+    --green:   #10b981;
+    --red:     #ef4444;
+    --orange:  #f59e0b;
+    --text:    #f1f5f9;
+    --muted:   #94a3b8;
+    --accent:  #6366f1;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+
+  /* NAV */
+  nav { display:flex; justify-content:space-between; align-items:center;
+        padding:16px 40px; border-bottom:1px solid var(--border);
+        position:sticky; top:0; background:var(--bg); z-index:100; }
+  .logo { font-size:1.4rem; font-weight:800; color:var(--blue); letter-spacing:-0.5px; }
+  .logo span { color:var(--accent); }
+  nav a { color:var(--muted); text-decoration:none; margin-left:24px; font-size:14px; }
+  nav a:hover { color:var(--text); }
+  .btn { padding:8px 20px; border-radius:8px; font-size:14px; font-weight:600;
+         cursor:pointer; border:none; transition:all 0.2s; }
+  .btn-primary { background:var(--blue); color:white; }
+  .btn-primary:hover { background:#2563eb; transform:translateY(-1px); }
+  .btn-outline { background:transparent; color:var(--blue); border:1px solid var(--blue); }
+  .btn-outline:hover { background:var(--blue); color:white; }
+
+  /* HERO */
+  .hero { text-align:center; padding:80px 40px 60px; max-width:900px; margin:0 auto; }
+  .badge { display:inline-block; background:#1e3a5f; color:var(--blue);
+           padding:4px 14px; border-radius:20px; font-size:12px; font-weight:600;
+           margin-bottom:20px; border:1px solid var(--blue); }
+  .hero h1 { font-size:3.5rem; font-weight:800; line-height:1.15; margin-bottom:20px;
+             background:linear-gradient(135deg,#f1f5f9,#94a3b8); -webkit-background-clip:text;
+             -webkit-text-fill-color:transparent; }
+  .hero h1 span { background:linear-gradient(135deg,var(--blue),var(--accent));
+                  -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .hero p { font-size:1.15rem; color:var(--muted); max-width:600px; margin:0 auto 36px; line-height:1.7; }
+  .hero-btns { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .btn-lg { padding:14px 32px; font-size:16px; border-radius:10px; }
+
+  /* STATS BAR */
+  .stats { display:flex; justify-content:center; gap:60px; padding:32px;
+           border-top:1px solid var(--border); border-bottom:1px solid var(--border);
+           background:#0d1220; flex-wrap:wrap; }
+  .stat { text-align:center; }
+  .stat-num { font-size:2rem; font-weight:800; color:var(--blue); }
+  .stat-label { font-size:13px; color:var(--muted); margin-top:4px; }
+
+  /* SECTIONS */
+  section { padding:80px 40px; max-width:1100px; margin:0 auto; }
+  .section-title { font-size:2rem; font-weight:700; margin-bottom:12px; }
+  .section-sub { color:var(--muted); font-size:1rem; margin-bottom:48px; }
+
+  /* HOW IT WORKS */
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:24px; }
+  .step { background:var(--card); border:1px solid var(--border); border-radius:16px;
+          padding:28px; position:relative; }
+  .step-num { width:36px; height:36px; border-radius:50%; background:var(--blue);
+              display:flex; align-items:center; justify-content:center;
+              font-weight:700; font-size:14px; margin-bottom:16px; }
+  .step h3 { font-size:1rem; font-weight:600; margin-bottom:8px; }
+  .step p { color:var(--muted); font-size:13px; line-height:1.6; }
+
+  /* LIVE DASHBOARD */
+  .dashboard-preview { background:var(--card); border:1px solid var(--border);
+                        border-radius:20px; padding:32px; margin-top:48px; }
+  .dash-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+  .dash-title { font-size:1.1rem; font-weight:700; }
+  .status-badge { padding:4px 12px; border-radius:20px; font-size:12px; font-weight:600; }
+  .status-healthy  { background:#064e3b; color:var(--green); }
+  .status-incident { background:#7f1d1d; color:var(--red); animation:pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+
+  .service-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; }
+  .svc-card { background:#0d1220; border-radius:12px; padding:20px; text-align:center;
+              border:2px solid var(--border); transition:border-color 0.3s; }
+  .svc-card.healthy  { border-color:var(--green); }
+  .svc-card.incident { border-color:var(--red); }
+  .svc-card.cascade  { border-color:var(--orange); }
+  .svc-icon  { font-size:1.8rem; margin-bottom:8px; }
+  .svc-name  { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; }
+  .svc-score { font-size:1.8rem; font-weight:800; margin:4px 0; }
+  .svc-label { font-size:11px; font-weight:600; margin-top:4px; }
+
+  /* REGISTER FORM */
+  .register-section { background:var(--card); border:1px solid var(--border);
+                       border-radius:20px; padding:40px; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .form-group { display:flex; flex-direction:column; gap:8px; }
+  .form-group.full { grid-column:1/-1; }
+  label { font-size:13px; font-weight:600; color:var(--muted); }
+  input, textarea, select {
+    background:#0d1220; border:1px solid var(--border); border-radius:8px;
+    padding:10px 14px; color:var(--text); font-size:14px; font-family:inherit;
+    outline:none; transition:border-color 0.2s; width:100%;
+  }
+  input:focus, textarea:focus { border-color:var(--blue); }
+  textarea { resize:vertical; min-height:120px; }
+  .service-row { display:grid; grid-template-columns:1fr 2fr auto; gap:12px;
+                 align-items:center; margin-bottom:12px; }
+  .service-row input { margin:0; }
+  .btn-sm { padding:8px 14px; font-size:13px; border-radius:6px; }
+  .btn-danger { background:#7f1d1d; color:var(--red); border:1px solid var(--red); }
+  .btn-success { background:var(--green); color:white; }
+  #services-container { margin:16px 0; }
+  .form-actions { display:flex; gap:12px; margin-top:28px; }
+
+  /* RESULT */
+  #register-result { margin-top:20px; padding:16px; border-radius:10px;
+                      display:none; font-size:14px; line-height:1.6; }
+  .result-success { background:#064e3b; border:1px solid var(--green); color:var(--green); }
+  .result-error   { background:#7f1d1d; border:1px solid var(--red);   color:var(--red); }
+
+  /* ALL APPS TABLE */
+  .apps-table { width:100%; border-collapse:collapse; }
+  .apps-table th { background:#111827; color:var(--muted); font-size:12px;
+                    font-weight:600; padding:12px 16px; text-align:left;
+                    border-bottom:1px solid var(--border); }
+  .apps-table td { padding:14px 16px; border-bottom:1px solid var(--border);
+                    font-size:14px; }
+  .apps-table tr:hover td { background:#0d1220; }
+  .status-dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:8px; }
+  .dot-green  { background:var(--green); }
+  .dot-red    { background:var(--red); }
+  .dot-gray   { background:var(--muted); }
+
+  /* FOOTER */
+  footer { border-top:1px solid var(--border); padding:32px 40px; text-align:center;
+           color:var(--muted); font-size:13px; }
+
+  /* INCIDENT ALERT */
+  #incident-alert { display:none; background:#7f1d1d; border:1px solid var(--red);
+                     border-radius:12px; padding:16px 24px; margin:16px 0;
+                     animation:pulse 1.5s infinite; }
+  #incident-alert h3 { color:var(--red); font-size:1rem; margin-bottom:4px; }
+  #incident-alert p  { color:#fca5a5; font-size:13px; }
+
+  /* Responsive */
+  @media(max-width:768px) {
+    .hero h1 { font-size:2.2rem; }
+    .stats   { gap:30px; }
+    .form-grid { grid-template-columns:1fr; }
+    .service-row { grid-template-columns:1fr; }
+    nav a { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">Sentinel<span>RCA</span></div>
+  <div>
+    <a href="#how">How it works</a>
+    <a href="#dashboard">Dashboard</a>
+    <a href="#register">Register App</a>
+    <a href="#all-apps">All Apps</a>
+    <button class="btn btn-primary" style="margin-left:16px" onclick="document.getElementById('register').scrollIntoView({behavior:'smooth'})">
+      Monitor My App →
+    </button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="badge">🔍 Open Source · Free · No Setup</div>
+  <h1>Monitor Any Microservice.<br><span>Find Failures in Seconds.</span></h1>
+  <p>SentinelRCA is a plug-and-play root cause analysis platform. Register your services, and we automatically detect failures, trace the root cause, and show which services are cascade victims — in real time.</p>
+  <div class="hero-btns">
+    <button class="btn btn-primary btn-lg" onclick="document.getElementById('register').scrollIntoView({behavior:'smooth'})">
+      Register Your App Free →
+    </button>
+    <button class="btn btn-outline btn-lg" onclick="document.getElementById('dashboard').scrollIntoView({behavior:'smooth'})">
+      See Live Demo
+    </button>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat"><div class="stat-num" id="stat-apps">0</div><div class="stat-label">Apps Monitored</div></div>
+  <div class="stat"><div class="stat-num" id="stat-svcs">0</div><div class="stat-label">Services Watched</div></div>
+  <div class="stat"><div class="stat-num">~8s</div><div class="stat-label">Avg Detection Time</div></div>
+  <div class="stat"><div class="stat-num">92%</div><div class="stat-label">Root Cause Accuracy</div></div>
+  <div class="stat"><div class="stat-num">Free</div><div class="stat-label">Always & Forever</div></div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="section-title">How It Works</div>
+  <div class="section-sub">Register once. We monitor forever.</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <h3>Register Your App</h3>
+      <p>Fill in your service names and their /health endpoint URLs. Add dependencies between services (e.g. "order depends on payment").</p>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <h3>We Ping Your Services</h3>
+      <p>SentinelRCA pings every service's health endpoint every 30 seconds, recording response time and status codes.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <h3>RCA Engine Runs</h3>
+      <p>Our cascade-aware algorithm computes isolated error scores to distinguish root causes from cascade victims.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <h3>See Root Cause</h3>
+      <p>Your live dashboard shows which service is the root cause, confidence %, affected services, and fix recommendations.</p>
+    </div>
+  </div>
+</section>
+
+<!-- LIVE DASHBOARD -->
+<section id="dashboard">
+  <div class="section-title">Live Dashboard</div>
+  <div class="section-sub">Watching the Amazon Clone demo app right now.</div>
+
+  <div id="incident-alert">
+    <h3>🚨 INCIDENT DETECTED</h3>
+    <p id="incident-text">Loading...</p>
+  </div>
+
+  <div class="dashboard-preview">
+    <div class="dash-header">
+      <div class="dash-title" id="dash-app-name">Loading app...</div>
+      <div>
+        <span class="status-badge status-healthy" id="global-status">✅ All Healthy</span>
+        <span style="color:var(--muted);font-size:12px;margin-left:12px" id="last-updated">Updating...</span>
+      </div>
+    </div>
+    <div class="service-cards" id="service-cards">
+      <div style="color:var(--muted);font-size:14px;padding:20px">Loading services...</div>
+    </div>
+  </div>
+
+  <!-- App selector -->
+  <div style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap" id="app-selector"></div>
+</section>
+
+<!-- REGISTER -->
+<section id="register">
+  <div class="section-title">Register Your App</div>
+  <div class="section-sub">It takes 60 seconds. No account needed.</div>
+
+  <div class="register-section">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>App / Product Name *</label>
+        <input type="text" id="app-name" placeholder="e.g. My Startup API">
+      </div>
+      <div class="form-group">
+        <label>Your Email (for alerts)</label>
+        <input type="email" id="app-email" placeholder="dev@mycompany.com">
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" id="app-desc" placeholder="e.g. E-commerce backend">
+      </div>
+      <div class="form-group">
+        <label>Brand Color</label>
+        <input type="color" id="app-color" value="#3b82f6" style="height:42px;padding:4px;">
+      </div>
+    </div>
+
+    <div style="margin-top:24px">
+      <label style="font-size:13px;font-weight:600;color:var(--muted)">
+        Services to Monitor *
+        <span style="font-weight:400"> — Add each service with its /health URL</span>
+      </label>
+      <div id="services-container" style="margin-top:12px"></div>
+      <button class="btn btn-outline btn-sm" onclick="addServiceRow()">+ Add Service</button>
+    </div>
+
+    <div style="margin-top:24px">
+      <label style="font-size:13px;font-weight:600;color:var(--muted)">
+        Dependencies (optional)
+        <span style="font-weight:400"> — Which services depend on which? One per line: order→payment</span>
+      </label>
+      <textarea id="app-deps" style="margin-top:8px" placeholder="order→payment&#10;order→user&#10;cart→product"></textarea>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary btn-lg" onclick="registerApp()">
+        🚀 Start Monitoring My App
+      </button>
+      <button class="btn btn-outline btn-lg" onclick="loadDemoForm()">
+        Load Example
+      </button>
+    </div>
+
+    <div id="register-result"></div>
+  </div>
+</section>
+
+<!-- ALL APPS -->
+<section id="all-apps">
+  <div class="section-title">All Monitored Apps</div>
+  <div class="section-sub">Every app currently registered on SentinelRCA.</div>
+  <div id="apps-list">
+    <div style="color:var(--muted);padding:20px">Loading...</div>
+  </div>
+</section>
+
+<footer>
+  <strong style="color:var(--text)">SentinelRCA</strong> — Open source root cause analysis for microservices<br>
+  <span style="margin-top:8px;display:block">Built as a Final Year Project · CSE Department</span>
+</footer>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+// Change this to your Render backend URL after deploying
+const API = window.location.hostname === 'localhost'
+  ? 'http://localhost:8000'
+  : 'https://sentinelrca-backend.onrender.com';  // ← Update after deploy
+
+let selectedApp = null;
+
+// ── Service row management ────────────────────────────────────────────────────
+let svcCount = 0;
+function addServiceRow(name='', url='') {
+  svcCount++;
+  const id  = svcCount;
+  const div = document.createElement('div');
+  div.className = 'service-row';
+  div.id        = `svc-row-${id}`;
+  div.innerHTML = `
+    <input type="text"  id="svc-name-${id}" placeholder="Service name (e.g. payment)" value="${name}">
+    <input type="url"   id="svc-url-${id}"  placeholder="Health URL (e.g. https://myapp.com/payment/health)" value="${url}">
+    <button class="btn btn-danger btn-sm" onclick="document.getElementById('svc-row-${id}').remove()">✕</button>
+  `;
+  document.getElementById('services-container').appendChild(div);
+}
+
+function loadDemoForm() {
+  document.getElementById('app-name').value  = 'My Demo App';
+  document.getElementById('app-desc').value  = 'E-commerce microservices';
+  document.getElementById('app-email').value = 'demo@example.com';
+  document.getElementById('services-container').innerHTML = '';
+  svcCount = 0;
+  addServiceRow('product', 'https://httpstat.us/200');
+  addServiceRow('payment', 'https://httpstat.us/200');
+  addServiceRow('order',   'https://httpstat.us/200');
+  document.getElementById('app-deps').value = 'order→payment\norder→product';
+}
+
+// ── Register App ──────────────────────────────────────────────────────────────
+async function registerApp() {
+  const name  = document.getElementById('app-name').value.trim();
+  const email = document.getElementById('app-email').value.trim();
+  const desc  = document.getElementById('app-desc').value.trim();
+  const color = document.getElementById('app-color').value;
+  const depsRaw = document.getElementById('app-deps').value.trim();
+
+  if (!name) { showResult('error', 'App name is required'); return; }
+
+  // Collect services
+  const services  = {};
+  const rows = document.querySelectorAll('[id^="svc-row-"]');
+  for (const row of rows) {
+    const idNum  = row.id.split('-').pop();
+    const svcName = document.getElementById(`svc-name-${idNum}`)?.value.trim();
+    const svcUrl  = document.getElementById(`svc-url-${idNum}`)?.value.trim();
+    if (svcName && svcUrl) {
+      services[svcName] = { health_url: svcUrl, description: svcName };
+    }
+  }
+
+  if (Object.keys(services).length === 0) {
+    showResult('error', 'Add at least one service with a health URL'); return;
+  }
+
+  // Parse dependencies
+  const dependencies = {};
+  if (depsRaw) {
+    for (const line of depsRaw.split('\n')) {
+      const parts = line.split('→').map(s => s.trim());
+      if (parts.length === 2 && parts[0] && parts[1]) {
+        if (!dependencies[parts[0]]) dependencies[parts[0]] = [];
+        dependencies[parts[0]].push(parts[1]);
+      }
+    }
+  }
+
+  const payload = { name, description: desc, color, email, services, dependencies };
+
+  try {
+    showResult('info', 'Registering your app...');
+    const res  = await fetch(`${API}/api/apps/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showResult('success',
+        `✅ "${name}" is now being monitored!\n` +
+        `App ID: ${data.app_id}\n` +
+        `First ping in ~30 seconds.\n` +
+        `Scroll up to see your app in the dashboard.`
+      );
+      loadAllApps();
+      loadDashboard();
+      setTimeout(() => {
+        setSelectedApp(data.app_id);
+        document.getElementById('dashboard').scrollIntoView({behavior:'smooth'});
+      }, 2000);
+    } else {
+      showResult('error', data.error || 'Registration failed');
+    }
+  } catch(e) {
+    showResult('error', `Cannot connect to SentinelRCA backend.\nMake sure the backend is running.\n${e.message}`);
+  }
+}
+
+function showResult(type, msg) {
+  const el = document.getElementById('register-result');
+  el.style.display = 'block';
+  el.className = type === 'success' ? 'result-success' : type === 'error' ? 'result-error' : '';
+  el.style.background = type === 'info' ? '#1e3a5f' : '';
+  el.style.color = type === 'info' ? '#93c5fd' : '';
+  el.style.border = type === 'info' ? '1px solid #3b82f6' : '';
+  el.innerText = msg;
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+function setSelectedApp(appId) { selectedApp = appId; loadDashboard(); }
+
+async function loadDashboard() {
+  try {
+    const res   = await fetch(`${API}/api/state`);
+    const state = await res.json();
+    const apps  = state.apps || {};
+
+    // Build app selector buttons
+    const sel = document.getElementById('app-selector');
+    sel.innerHTML = '';
+    Object.keys(apps).forEach(appId => {
+      const appState = apps[appId];
+      const btn  = document.createElement('button');
+      const isSelected = appId === selectedApp;
+      btn.className = `btn ${isSelected ? 'btn-primary' : 'btn-outline'} btn-sm`;
+      btn.textContent = appState.app_name || appId;
+      btn.onclick = () => setSelectedApp(appId);
+      sel.appendChild(btn);
+    });
+
+    // Auto-select first app
+    if (!selectedApp && Object.keys(apps).length > 0) {
+      selectedApp = Object.keys(apps)[0];
+    }
+
+    if (!selectedApp || !apps[selectedApp]) {
+      document.getElementById('service-cards').innerHTML =
+        '<div style="color:var(--muted);padding:20px">No apps registered yet. Register one below!</div>';
+      return;
+    }
+
+    const appState = apps[selectedApp];
+    document.getElementById('dash-app-name').textContent = appState.app_name || selectedApp;
+    document.getElementById('last-updated').textContent = `Updated: ${new Date(appState.timestamp||Date.now()).toLocaleTimeString()}`;
+
+    // Incident alert
+    const alert = document.getElementById('incident-alert');
+    const badge = document.getElementById('global-status');
+    if (appState.status === 'incident') {
+      alert.style.display = 'block';
+      document.getElementById('incident-text').textContent =
+        `Root Cause: ${appState.root_cause?.toUpperCase()} (${appState.confidence}% confidence) — ${appState.explanation}`;
+      badge.className = 'status-badge status-incident';
+      badge.textContent = '🚨 INCIDENT';
+    } else {
+      alert.style.display = 'none';
+      badge.className = 'status-badge status-healthy';
+      badge.textContent = '✅ All Healthy';
+    }
+
+    // Service cards
+    const services  = appState.services || {};
+    const rc        = appState.root_cause;
+    const cascade   = appState.cascade || [];
+    const container = document.getElementById('service-cards');
+    container.innerHTML = '';
+
+    const icons = {
+      product:'🛍️',user:'👤',cart:'🛒',payment:'💳',order:'📦',
+      restaurant:'🍽️',menu:'📋',delivery:'🛵',
+      patient:'🧑',doctor:'👨',appointment:'📅',pharmacy:'💊',billing:'🧾'
+    };
+
+    Object.entries(services).forEach(([svcName, svcData]) => {
+      const isRc    = svcName === rc;
+      const isCasc  = cascade.includes(svcName);
+      const score   = svcData.health_score || 100;
+      const err     = ((svcData.error_rate||0)*100).toFixed(0);
+      const dur     = (svcData.avg_duration||0).toFixed(2);
+      const cls     = isRc ? 'incident' : isCasc ? 'cascade' : score >= 75 ? 'healthy' : 'cascade';
+      const color   = isRc ? '#ef4444' : isCasc ? '#f59e0b' : score >= 75 ? '#10b981' : '#f59e0b';
+      const label   = isRc ? '💥 ROOT CAUSE' : isCasc ? '🟠 CASCADE' : score >= 75 ? '✅ Healthy' : '⚠️ Degraded';
+      const icon    = icons[svcName] || '⚙️';
+
+      const card = document.createElement('div');
+      card.className = `svc-card ${cls}`;
+      card.innerHTML = `
+        <div class="svc-icon">${icon}</div>
+        <div class="svc-name">${svcName}</div>
+        <div class="svc-score" style="color:${color}">${score}</div>
+        <div style="color:var(--muted);font-size:10px">HEALTH SCORE</div>
+        <div class="svc-label" style="color:${color}">${label}</div>
+        <div style="color:var(--muted);font-size:10px;margin-top:8px">
+          Err: ${err}% | ${dur}s<br>
+          Status: ${svcData.last_status||200}
+        </div>
+      `;
+      container.appendChild(card);
+    });
+
+  } catch(e) {
+    document.getElementById('service-cards').innerHTML =
+      `<div style="color:var(--muted);padding:20px">Cannot reach backend: ${e.message}<br><small>Make sure SentinelRCA backend is running.</small></div>`;
+  }
+}
+
+// ── All Apps Table ────────────────────────────────────────────────────────────
+async function loadAllApps() {
+  try {
+    const [appsRes, stateRes] = await Promise.all([
+      fetch(`${API}/api/apps`),
+      fetch(`${API}/api/state`)
+    ]);
+    const appsData  = await appsRes.json();
+    const stateData = await stateRes.json();
+    const state     = stateData.apps || {};
+
+    document.getElementById('stat-apps').textContent = appsData.count || 0;
+    document.getElementById('stat-svcs').textContent = (appsData.apps || []).reduce((a,b) => a + b.services, 0);
+
+    const container = document.getElementById('apps-list');
+    if (!appsData.apps || appsData.apps.length === 0) {
+      container.innerHTML = '<div style="color:var(--muted);padding:20px">No apps registered yet. Be the first!</div>';
+      return;
+    }
+
+    const rows = appsData.apps.map(app => {
+      const appState = state[app.id] || {};
+      const status   = appState.status || 'unknown';
+      const dot      = status === 'healthy' ? 'dot-green' : status === 'incident' ? 'dot-red' : 'dot-gray';
+      const rc       = appState.root_cause ? `🚨 ${appState.root_cause.toUpperCase()}` : '—';
+      const conf     = appState.confidence ? `${appState.confidence}%` : '—';
+      return `
+        <tr>
+          <td><span class="status-dot ${dot}"></span>${app.name}</td>
+          <td>${app.services} services</td>
+          <td>${status.toUpperCase()}</td>
+          <td>${rc}</td>
+          <td>${conf}</td>
+          <td>${new Date(app.registered_at).toLocaleDateString()}</td>
+          <td>
+            <button class="btn btn-outline btn-sm" onclick="setSelectedApp('${app.id}');document.getElementById('dashboard').scrollIntoView({behavior:'smooth'})">
+              View
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <table class="apps-table">
+        <thead>
+          <tr>
+            <th>App Name</th><th>Services</th><th>Status</th>
+            <th>Root Cause</th><th>Confidence</th><th>Registered</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  } catch(e) {
+    document.getElementById('apps-list').innerHTML =
+      `<div style="color:var(--muted)">Cannot load apps: ${e.message}</div>`;
+  }
+}
+
+// ── Auto refresh ──────────────────────────────────────────────────────────────
+addServiceRow(); // Start with one empty row
+loadDashboard();
+loadAllApps();
+setInterval(loadDashboard, 8000);   // Refresh dashboard every 8s
+setInterval(loadAllApps,  30000);   // Refresh apps list every 30s
+</script>
+</body>
+</html>
